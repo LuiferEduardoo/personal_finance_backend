@@ -20,6 +20,7 @@ import { NumericTransformer } from '../../../common/transformers/numeric.transfo
 import { MailConnection } from '../../../mail/entities/mail-connection.entity';
 import { Expense } from '../../../transactions/entities/expense.entity';
 import { User } from '../../../users/entities/user.entity';
+import { BankTransaction } from '../../bank-statements/entities/bank-transaction.entity';
 import { isEligibleFor1Percent } from '../eligibility';
 
 export enum PaymentSource {
@@ -195,7 +196,14 @@ export class ElectronicInvoice {
   @Column({ name: 'expense_id', type: 'uuid', nullable: true })
   expenseId: string | null;
 
-  // FK added together with bank_transactions (bank statements phase)
+  @ManyToOne(() => BankTransaction, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({
+    name: 'linked_bank_transaction_id',
+    foreignKeyConstraintName: 'FK_electronic_invoices_bank_transaction',
+  })
+  linkedBankTransaction: BankTransaction | null;
+
+  // set when a bank statement match is confirmed (confirmInvoiceLink)
   @Field(() => ID, { nullable: true })
   @Column({
     name: 'linked_bank_transaction_id',
