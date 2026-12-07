@@ -62,7 +62,7 @@ export function thresholdAlerts(dashboard: TaxDashboardResult): NotifyInput[] {
         (exceeded
           ? ' Por este criterio estarías obligado a declarar renta.'
           : ''),
-      link: '/impuestos',
+      link: '/renta',
       dedupeKey: thresholdDedupeKey(
         indicator.metric,
         dashboard.fiscalYear,
