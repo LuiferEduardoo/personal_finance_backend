@@ -18,6 +18,8 @@ export enum NotificationType {
   LOAN_INSTALLMENT_OVERDUE = 'loan_installment_overdue',
   MAIL_MESSAGE_FAILED = 'mail_message_failed',
   RECURRING_EXPENSES_GENERATED = 'recurring_expenses_generated',
+  TAX_THRESHOLD_NEAR = 'tax_threshold_near',
+  TAX_THRESHOLD_CRITICAL = 'tax_threshold_critical',
 }
 
 registerEnumType(NotificationType, {

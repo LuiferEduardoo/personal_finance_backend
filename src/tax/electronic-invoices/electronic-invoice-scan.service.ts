@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -19,6 +24,7 @@ import {
   ParsedInvoice,
   parseDianInvoice,
 } from '../../mail/parsing/ubl-invoice.parser';
+import { TaxThresholdAlertsService } from '../tax-dashboard/tax-threshold-alerts.service';
 import {
   fiscalFloor,
   TaxYearConfigService,
@@ -79,6 +85,8 @@ export class ElectronicInvoiceScanService {
     private readonly connectionsService: MailConnectionsService,
     private readonly store: ElectronicInvoiceStoreService,
     private readonly taxYears: TaxYearConfigService,
+    @Optional()
+    private readonly thresholdAlerts?: TaxThresholdAlertsService,
   ) {}
 
   // Starts the scan of a fiscal year and returns without waiting: a full year
@@ -96,11 +104,14 @@ export class ElectronicInvoiceScanService {
     if (this.running.has(userId)) {
       return { fiscalYear, state: ElectronicInvoiceSyncState.ALREADY_RUNNING };
     }
-    void this.scanUser(userId, fiscalFloor(fiscalYear)).catch((error) =>
-      this.logger.error(
-        `Fiscal invoice scan of user ${userId} failed: ${(error as Error).message}`,
-      ),
-    );
+    void this.scanUser(userId, fiscalFloor(fiscalYear))
+      .catch((error) =>
+        this.logger.error(
+          `Fiscal invoice scan of user ${userId} failed: ${(error as Error).message}`,
+        ),
+      )
+      // once the sync completes (even partially); evaluate() never throws
+      .then(() => this.thresholdAlerts?.evaluate(userId, fiscalYear));
     return { fiscalYear, state: ElectronicInvoiceSyncState.STARTED };
   }
 

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SpreadsheetParserService } from '../common/tabular-import/spreadsheet-parser.service';
 import { MailModule } from '../mail/mail.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentMethod } from '../payment-methods/entities/payment-method.entity';
 import { BankPdfStatementService } from './bank-statements/bank-pdf-statement.service';
 import { BankStatementsController } from './bank-statements/bank-statements.controller';
@@ -22,6 +23,21 @@ import { ElectronicInvoicesCron } from './electronic-invoices/electronic-invoice
 import { ElectronicInvoicesResolver } from './electronic-invoices/electronic-invoices.resolver';
 import { ElectronicInvoicesService } from './electronic-invoices/electronic-invoices.service';
 import { TaxMailScanMessage } from './electronic-invoices/entities/tax-mail-scan-message.entity';
+import { TaxExportController } from './export/tax-export.controller';
+import { TaxExportService } from './export/tax-export.service';
+import { PatrimonyItemFile } from './patrimony/entities/patrimony-item-file.entity';
+import { PatrimonyItem } from './patrimony/entities/patrimony-item.entity';
+import { PatrimonySnapshot } from './patrimony/entities/patrimony-snapshot.entity';
+import { PatrimonyController } from './patrimony/patrimony.controller';
+import {
+  PatrimonyItemResolver,
+  PatrimonyResolver,
+} from './patrimony/patrimony.resolver';
+import { PatrimonyService } from './patrimony/patrimony.service';
+import { TaxDashboardResolver } from './tax-dashboard/tax-dashboard.resolver';
+import { TaxDashboardService } from './tax-dashboard/tax-dashboard.service';
+import { TaxThresholdAlertsCron } from './tax-dashboard/tax-threshold-alerts.cron';
+import { TaxThresholdAlertsService } from './tax-dashboard/tax-threshold-alerts.service';
 import { TaxYearConfigModule } from './tax-year-config/tax-year-config.module';
 
 // Colombian income tax return preparation. Imports MailModule for the Gmail
@@ -36,10 +52,14 @@ import { TaxYearConfigModule } from './tax-year-config/tax-year-config.module';
       BankTransactionTaxTag,
       TaxTagRule,
       PaymentMethod,
+      PatrimonySnapshot,
+      PatrimonyItem,
+      PatrimonyItemFile,
     ]),
     TaxYearConfigModule,
     ElectronicInvoiceStoreModule,
     MailModule,
+    NotificationsModule,
   ],
   providers: [
     ElectronicInvoicesService,
@@ -54,7 +74,20 @@ import { TaxYearConfigModule } from './tax-year-config/tax-year-config.module';
     BankStatementsResolver,
     BankTransactionsResolver,
     TaxTagRulesResolver,
+    TaxDashboardService,
+    TaxThresholdAlertsService,
+    TaxThresholdAlertsCron,
+    TaxDashboardResolver,
+    PatrimonyService,
+    PatrimonyResolver,
+    PatrimonyItemResolver,
+    TaxExportService,
   ],
-  controllers: [ElectronicInvoicesController, BankStatementsController],
+  controllers: [
+    ElectronicInvoicesController,
+    BankStatementsController,
+    PatrimonyController,
+    TaxExportController,
+  ],
 })
 export class TaxModule {}

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
@@ -10,6 +11,7 @@ import {
   PaymentMethod,
   PaymentMethodType,
 } from '../../payment-methods/entities/payment-method.entity';
+import { TaxThresholdAlertsService } from '../tax-dashboard/tax-threshold-alerts.service';
 import { TypeOrmBankLedgerStore } from './bank-ledger.store';
 import { BankPdfStatementService } from './bank-pdf-statement.service';
 import { persistStatement } from './bank-statement-commit';
@@ -81,6 +83,8 @@ export class BankStatementsImportService {
     private readonly parser: SpreadsheetParserService,
     private readonly pdfService: BankPdfStatementService,
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly thresholdAlerts?: TaxThresholdAlertsService,
   ) {}
 
   async analyze(
@@ -277,6 +281,8 @@ export class BankStatementsImportService {
       // lost the race against another commit/discard: report its outcome
       return this.commit(userId, statementId);
     }
+    // after the commit, in background: never breaks the import
+    this.thresholdAlerts?.schedule(userId, draftYears(draft));
     return { statementId: statement.id, ...result, alreadyCommitted: false };
   }
 
@@ -496,4 +502,16 @@ export function sanitizeRows(rows: unknown[]): BankTransactionDraft[] {
       >,
     };
   });
+}
+
+// fiscal years touched by the dated rows of a draft
+function draftYears(rows: BankTransactionDraft[]): number[] {
+  const years = new Set<number>();
+  for (const row of rows) {
+    const year = Number(row.transactionDate?.slice(0, 4));
+    if (Number.isInteger(year) && year > 0) {
+      years.add(year);
+    }
+  }
+  return [...years];
 }
