@@ -2,7 +2,10 @@ import { genericProfile } from './profiles/generic.profile';
 import { hapiPortfolioProfile } from './profiles/hapi-portfolio.profile';
 import { ibkrFlexCsvProfile } from './profiles/ibkr-flex-csv.profile';
 import { xtbStatementProfile } from './profiles/xtb-statement.profile';
-import { parseDate, parseNumber } from './spreadsheet-parser.service';
+import {
+  parseDate,
+  parseNumber,
+} from '../../common/tabular-import/value-parsing';
 
 describe('parseNumber', () => {
   it('lee el formato americano', () => {

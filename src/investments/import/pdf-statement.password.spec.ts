@@ -1,10 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PasswordException, PDFParse } from 'pdf-parse';
-import {
-  PdfPasswordException,
-  PdfStatementService,
-} from './pdf-statement.service';
+import { PdfPasswordException } from '../../common/tabular-import/pdf-text';
+import { PdfStatementService } from './pdf-statement.service';
 
 // El worker real de pdfjs no carga en Jest (ver pdf-statement.spec.ts): aquí se
 // prueba la traducción de errores con el lector falseado.

@@ -34,7 +34,7 @@ import { PositionsService } from './positions.service';
 import { ImportService } from './import/import.service';
 import { PdfStatementService } from './import/pdf-statement.service';
 import { ProfileRegistry } from './import/profile-registry';
-import { SpreadsheetParserService } from './import/spreadsheet-parser.service';
+import { SpreadsheetParserService } from '../common/tabular-import/spreadsheet-parser.service';
 import { InvestmentsImportController } from './investments-import.controller';
 import { SnapshotsCron } from './snapshots.cron';
 import { SnapshotsService } from './snapshots.service';

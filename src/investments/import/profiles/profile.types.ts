@@ -1,5 +1,6 @@
 import { BrokerKind } from '../../../common/enums/broker-kind.enum';
 import { InvestmentTransactionType } from '../../../common/enums/investment-transaction-type.enum';
+import { normalizeHeader } from '../../../common/tabular-import/normalize-header';
 
 // Campos canónicos a los que se mapea cualquier columna de cualquier bróker.
 export type CanonicalField =
@@ -31,17 +32,6 @@ export interface ParserProfile {
   /** 'DMY' cuando el bróker escribe 01/09/2026 como 1 de septiembre */
   dateOrder?: 'DMY' | 'MDY' | 'YMD';
   decimalSeparator?: '.' | ',';
-}
-
-// normaliza una cabecera para comparar: minúsculas, sin acentos, sin
-// puntuación. "Fecha de operación" y "fecha_de_operacion" son la misma.
-export function normalizeHeader(header: string): string {
-  return header
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
 }
 
 // proporción de las cabeceras esperadas que aparecen de verdad

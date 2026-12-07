@@ -1,13 +1,15 @@
 import {
   BadGatewayException,
-  BadRequestException,
   Injectable,
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
-import { PasswordException, PDFParse } from 'pdf-parse';
+import {
+  chunkText,
+  extractPdfText,
+} from '../../common/tabular-import/pdf-text';
 import { InvestmentTransactionType } from '../../common/enums/investment-transaction-type.enum';
 import { InvestmentTransactionDraft } from '../dto/import-batch-draft.dto';
 import {
@@ -19,12 +21,6 @@ import {
 // Un statement largo se trocea para no mandar 200 páginas en una sola llamada.
 const CHARS_PER_CHUNK = 12_000;
 const MAX_CHUNKS = 20;
-// Por debajo de esto el PDF no tiene capa de texto: es un escaneo.
-const MIN_TEXT_LENGTH = 40;
-
-// Falta la contraseña del PDF o no es la correcta: el archivo está bien, lo que
-// hay que corregir es la configuración.
-export class PdfPasswordException extends BadRequestException {}
 
 // Extrae operaciones de un PDF. Determinista primero, LLM después:
 // pdf-parse saca el texto y, si el statement no tiene una forma tabular
@@ -57,68 +53,23 @@ export class PdfStatementService {
     return this.client;
   }
 
-  // pdf-parse v2 expone una clase, no la función por defecto de la v1.
-  // El parser hay que destruirlo siempre: deja un worker de pdfjs vivo.
-  async extractText(
+  // Text layer of the PDF (shared extractor); a scan is rejected with a
+  // broker-oriented message.
+  extractText(
     buffer: Buffer,
     password?: string,
   ): Promise<{ text: string; pages: number }> {
-    const parser = new PDFParse({
-      data: new Uint8Array(buffer),
-      ...(password ? { password } : {}),
-    });
-    let raw = '';
-    let pages = 0;
-    try {
-      const result = await parser.getText();
-      raw = result.text ?? '';
-      pages = result.pages?.length ?? 0;
-    } catch (error) {
-      if (error instanceof PasswordException) {
-        throw new PdfPasswordException(
-          password
-            ? 'La contraseña configurada no abre el PDF: es incorrecta'
-            : 'El PDF está protegido con contraseña y no se indicó ninguna',
-        );
-      }
-      const reason = (error as Error).message;
-      // la contraseña nunca llega a un mensaje, aunque el lector la repitiera
-      throw new BadRequestException(
-        `No se pudo leer el PDF: ${password ? reason.split(password).join('***') : reason}`,
-      );
-    } finally {
-      await parser.destroy().catch(() => undefined);
-    }
-
-    // pdf-parse intercala separadores "-- 1 of 12 --" entre páginas; estorban
-    // al modelo y no aportan nada
-    const text = raw.replace(/^--\s*\d+\s+of\s+\d+\s*--$/gm, '').trim();
-
-    if (text.length < MIN_TEXT_LENGTH) {
-      throw new BadRequestException(
+    return extractPdfText(buffer, {
+      password,
+      scannedMessage:
         'El PDF no tiene texto extraíble (parece escaneado). ' +
-          'Exporta el statement en CSV o XLSX desde tu bróker.',
-      );
-    }
-    return { text, pages };
+        'Exporta el statement en CSV o XLSX desde tu bróker.',
+    });
   }
 
   // Trocea por saltos de línea para no partir una operación por la mitad.
   chunk(text: string): string[] {
-    const lines = text.split('\n');
-    const chunks: string[] = [];
-    let current = '';
-    for (const line of lines) {
-      if (current.length + line.length > CHARS_PER_CHUNK && current) {
-        chunks.push(current);
-        current = '';
-      }
-      current += `${line}\n`;
-    }
-    if (current.trim()) {
-      chunks.push(current);
-    }
-    return chunks.slice(0, MAX_CHUNKS);
+    return chunkText(text, CHARS_PER_CHUNK, MAX_CHUNKS);
   }
 
   async extractTransactions(buffer: Buffer): Promise<{

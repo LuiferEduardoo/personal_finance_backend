@@ -4,10 +4,8 @@ import { ArticlesService } from '../articles/articles.service';
 import { CategorizationQueue } from '../categorization/categorization-queue';
 import { CategoryClassifierService } from '../categorization/category-classifier.service';
 import { InvestmentTransactionType } from '../common/enums/investment-transaction-type.enum';
-import {
-  PdfPasswordException,
-  PdfStatementService,
-} from '../investments/import/pdf-statement.service';
+import { PdfPasswordException } from '../common/tabular-import/pdf-text';
+import { PdfStatementService } from '../investments/import/pdf-statement.service';
 import { InvestmentAccountsService } from '../investments/investment-accounts.service';
 import { InvestmentTransactionsService } from '../investments/investment-transactions.service';
 import { InstrumentsService } from '../market-data/instruments.service';

@@ -36,12 +36,13 @@ import { PositionsService } from '../positions.service';
 import { User } from '../../users/entities/user.entity';
 import { PdfStatementService } from './pdf-statement.service';
 import { ProfileRegistry } from './profile-registry';
-import { ParserProfile, normalizeHeader } from './profiles/profile.types';
+import { ParserProfile } from './profiles/profile.types';
+import { normalizeHeader } from '../../common/tabular-import/normalize-header';
+import { SpreadsheetParserService } from '../../common/tabular-import/spreadsheet-parser.service';
 import {
-  SpreadsheetParserService,
   parseDate,
   parseNumber,
-} from './spreadsheet-parser.service';
+} from '../../common/tabular-import/value-parsing';
 
 // Orquesta el flujo detectar -> extraer -> mapear -> normalizar -> borrador ->
 // revisar -> confirmar, copiando la forma del análisis de facturas: el archivo

@@ -4,11 +4,8 @@ import { etoroStatementProfile } from './profiles/etoro-statement.profile';
 import { genericProfile } from './profiles/generic.profile';
 import { hapiPortfolioProfile } from './profiles/hapi-portfolio.profile';
 import { ibkrFlexCsvProfile } from './profiles/ibkr-flex-csv.profile';
-import {
-  CanonicalField,
-  ParserProfile,
-  normalizeHeader,
-} from './profiles/profile.types';
+import { normalizeHeader } from '../../common/tabular-import/normalize-header';
+import { CanonicalField, ParserProfile } from './profiles/profile.types';
 import { xtbStatementProfile } from './profiles/xtb-statement.profile';
 
 // Por debajo de esta confianza no se fía de la detección y cae al perfil
