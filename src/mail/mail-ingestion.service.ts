@@ -13,6 +13,7 @@ import { CategoryClassifierService } from '../categorization/category-classifier
 import { roundAmount } from '../common/discount';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ElectronicInvoiceStoreService } from '../tax/electronic-invoices/electronic-invoice-store.service';
 import { CreateExpenseInput } from '../transactions/dto/create-expense.input';
 import { ExpenseItemInput } from '../transactions/dto/expense-item.input';
 import { Expense } from '../transactions/entities/expense.entity';
@@ -24,7 +25,11 @@ import { MailMessage, MailMessageStatus } from './entities/mail-message.entity';
 import { MailSender, MailSenderKind } from './entities/mail-sender.entity';
 import { GmailApi, GmailClientService } from './gmail/gmail-client.service';
 import { MailConnectionsService } from './mail-connections.service';
-import { extractXmlDocuments } from './parsing/attachment-extractor';
+import {
+  ExtractedInvoiceDocuments,
+  ExtractedXml,
+  extractInvoiceDocuments,
+} from './parsing/attachment-extractor';
 import {
   ParsedInvoice,
   ParsedInvoiceLine,
@@ -96,6 +101,7 @@ export class MailIngestionService {
     private readonly categorizationQueue: CategorizationQueue,
     private readonly xtbOrders: XtbOrderConfirmationsService,
     private readonly notifications: NotificationsService,
+    private readonly electronicInvoices: ElectronicInvoiceStoreService,
   ) {}
 
   // bitácora de correos procesados, del más reciente al más antiguo
@@ -223,16 +229,21 @@ export class MailIngestionService {
         api,
         message.gmailMessageId,
       );
-      const invoice = (await extractXmlDocuments(attachments))
-        .map(parseDianInvoice)
-        .find((parsed): parsed is ParsedInvoice => parsed !== null);
-      if (!invoice) {
+      const documents = await extractInvoiceDocuments(attachments);
+      const parsed = documents.xmls
+        .map((xml) => ({ xml, invoice: parseDianInvoice(xml.content) }))
+        .find(
+          (doc): doc is { xml: ExtractedXml; invoice: ParsedInvoice } =>
+            doc.invoice !== null,
+        );
+      if (!parsed) {
         return this.finish(
           message,
           MailMessageStatus.NO_INVOICE,
           'El correo no trae una factura electrónica en XML',
         );
       }
+      const { invoice } = parsed;
 
       const reservation = await this.reserveInvoice(message, invoice);
       if (!reservation) {
@@ -264,6 +275,13 @@ export class MailIngestionService {
         message,
         MailMessageStatus.REGISTERED,
         null,
+        expense.id,
+      );
+      await this.recordFiscalInvoice(
+        message,
+        invoice,
+        parsed.xml,
+        documents,
         expense.id,
       );
       this.enqueueCategorization({
@@ -322,6 +340,36 @@ export class MailIngestionService {
       this.logger.error(
         `No se pudo notificar el fallo del correo ${message.id}`,
         error,
+      );
+    }
+  }
+
+  /**
+   * Fiscal mirror of the invoice (tax module, 1% deduction), linked to the
+   * expense just registered. Same CUFE as the fiscal Gmail scan, so whichever
+   * arrives first inserts the row and the other only fills expense_id. Never
+   * throws: the expense is already registered and must not fail because of it.
+   */
+  private async recordFiscalInvoice(
+    message: MailMessage,
+    invoice: ParsedInvoice,
+    xml: ExtractedXml,
+    documents: ExtractedInvoiceDocuments,
+    expenseId: string,
+  ): Promise<void> {
+    try {
+      await this.electronicInvoices.record({
+        userId: message.userId,
+        invoice,
+        xml: { filename: xml.filename, data: xml.data },
+        pdfs: documents.pdfs,
+        sourceEmailId: message.gmailMessageId,
+        mailConnectionId: message.connectionId,
+        expenseId,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not record the fiscal electronic invoice ${invoice.number}: ${(error as Error).message}`,
       );
     }
   }

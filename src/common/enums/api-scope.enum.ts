@@ -44,6 +44,9 @@ export enum ApiScope {
 
   NOTIFICATIONS_READ = 'notifications:read',
   NOTIFICATIONS_WRITE = 'notifications:write',
+
+  TAX_READ = 'tax:read',
+  TAX_WRITE = 'tax:write',
 }
 
 registerEnumType(ApiScope, {

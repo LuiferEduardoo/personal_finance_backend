@@ -27,6 +27,7 @@ import { ProductsModule } from './products/products.module';
 import { RecurringExpensesModule } from './recurring-expenses/recurring-expenses.module';
 import { ShoppingListsModule } from './shopping-lists/shopping-lists.module';
 import { TagsModule } from './tags/tags.module';
+import { TaxModule } from './tax/tax.module';
 import { TransactionsModule } from './transactions/transactions.module';
 import { UsersModule } from './users/users.module';
 
@@ -66,6 +67,7 @@ import { UsersModule } from './users/users.module';
     MailModule,
     BudgetsModule,
     LoansModule,
+    TaxModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],

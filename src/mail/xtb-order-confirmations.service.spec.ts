@@ -19,6 +19,7 @@ import { MailSender, MailSenderKind } from './entities/mail-sender.entity';
 import { GmailApi, GmailClientService } from './gmail/gmail-client.service';
 import { MailConnectionsService } from './mail-connections.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ElectronicInvoiceStoreService } from '../tax/electronic-invoices/electronic-invoice-store.service';
 import { MailIngestionService } from './mail-ingestion.service';
 import { MailSendersService } from './mail-senders.service';
 import { XtbOrderConfirmationsService } from './xtb-order-confirmations.service';
@@ -181,6 +182,7 @@ function setup(
     queue as unknown as CategorizationQueue,
     xtb,
     notifications as unknown as NotificationsService,
+    {} as ElectronicInvoiceStoreService,
   );
   const ingest = (target = options.sender ?? sender) =>
     ingestion.ingest(

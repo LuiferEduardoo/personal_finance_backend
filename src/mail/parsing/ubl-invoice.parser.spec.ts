@@ -153,3 +153,45 @@ describe('reconcile', () => {
     expect(reconcile([line(10, 0.5)], 5.01)).toEqual([]);
   });
 });
+
+describe('parseDianInvoice: fiscal fields', () => {
+  it('reads subtotal, taxable base, IVA and payment means of the D1 invoice', () => {
+    expect(parseDianInvoice(D1_XML)).toMatchObject({
+      subtotal: 7342.94,
+      taxExclusiveAmount: 3352.94,
+      // 19 % over 3352.94
+      taxIva: 637.06,
+      paymentMeansCode: '49',
+      total: 7980,
+    });
+  });
+
+  it('without TaxTotal or PaymentMeans the IVA is 0 and the code null', () => {
+    const invoice = parseDianInvoice(
+      invoiceWithLines(
+        `<cac:InvoiceLine><cbc:InvoicedQuantity>1</cbc:InvoicedQuantity><cbc:LineExtensionAmount>100</cbc:LineExtensionAmount></cac:InvoiceLine>`,
+        '100',
+      ),
+    );
+    expect(invoice).toMatchObject({
+      taxIva: 0,
+      paymentMeansCode: null,
+      subtotal: null,
+      taxExclusiveAmount: null,
+    });
+  });
+
+  it('only counts the invoice-level TaxTotal of the IVA scheme', () => {
+    const xml = `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+      <cbc:ID>F2</cbc:ID><cbc:UUID>xyz</cbc:UUID><cbc:IssueDate>2027-02-01</cbc:IssueDate>
+      <cac:PaymentMeans><cbc:PaymentMeansCode>10</cbc:PaymentMeansCode></cac:PaymentMeans>
+      <cac:TaxTotal><cbc:TaxAmount>190</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxAmount>190</cbc:TaxAmount><cac:TaxCategory><cac:TaxScheme><cbc:ID>01</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>
+      <cac:TaxTotal><cbc:TaxAmount>80</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxAmount>80</cbc:TaxAmount><cac:TaxCategory><cac:TaxScheme><cbc:ID>04</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>
+      <cac:LegalMonetaryTotal><cbc:PayableAmount>1270</cbc:PayableAmount></cac:LegalMonetaryTotal>
+    </Invoice>`;
+    expect(parseDianInvoice(xml)).toMatchObject({
+      taxIva: 190,
+      paymentMeansCode: '10',
+    });
+  });
+});

@@ -1,5 +1,8 @@
 import { strToU8, zipSync } from 'fflate';
-import { extractXmlDocuments } from './attachment-extractor';
+import {
+  extractInvoiceDocuments,
+  extractXmlDocuments,
+} from './attachment-extractor';
 import { buildStoredRar } from './__fixtures__/rar';
 
 const XML = '<?xml version="1.0"?><Invoice>ñandú</Invoice>';
@@ -80,5 +83,33 @@ describe('extractXmlDocuments', () => {
         attachment('f.xml', Buffer.from(latin, 'latin1')),
       ]),
     ).toEqual([latin]);
+  });
+});
+
+describe('extractInvoiceDocuments', () => {
+  it('returns the XML (text and bytes) and the PDF of a DIAN zip', async () => {
+    const zip = zipSync({
+      'fv/factura.pdf': strToU8('%PDF-1.4 body'),
+      'fv/factura.xml': strToU8(XML),
+    });
+    const { xmls, pdfs } = await extractInvoiceDocuments([
+      attachment('f.zip', zip),
+    ]);
+    expect(xmls).toHaveLength(1);
+    expect(xmls[0].filename).toBe('factura.xml');
+    expect(xmls[0].content).toBe(XML);
+    expect(xmls[0].data.toString('utf8')).toBe(XML);
+    expect(pdfs).toHaveLength(1);
+    expect(pdfs[0].filename).toBe('factura.pdf');
+    expect(pdfs[0].data.toString('latin1')).toBe('%PDF-1.4 body');
+  });
+
+  it('a loose PDF is returned; other files are ignored', async () => {
+    const { xmls, pdfs } = await extractInvoiceDocuments([
+      attachment('f.pdf', Buffer.from('%PDF-1.7')),
+      attachment('foto.png', Buffer.from([0x89, 0x50])),
+    ]);
+    expect(xmls).toEqual([]);
+    expect(pdfs.map((pdf) => pdf.filename)).toEqual(['f.pdf']);
   });
 });

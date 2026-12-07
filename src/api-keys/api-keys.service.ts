@@ -50,6 +50,8 @@ const ALLOWED_API_SCOPES = new Set<ApiScope>([
   ApiScope.MARKET_DATA_READ,
   ApiScope.NOTIFICATIONS_READ,
   ApiScope.NOTIFICATIONS_WRITE,
+  ApiScope.TAX_READ,
+  ApiScope.TAX_WRITE,
 ]);
 
 @Injectable()

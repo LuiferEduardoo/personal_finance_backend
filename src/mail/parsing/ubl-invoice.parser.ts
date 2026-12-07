@@ -27,7 +27,19 @@ export interface ParsedInvoice {
   total: number;
   // vacío si las líneas no cuadran con el total (ver `reconcile`)
   items: ParsedInvoiceLine[];
+  // Fiscal fields (optional so existing callers keep compiling).
+  // LegalMonetaryTotal/LineExtensionAmount: sum of the lines before taxes
+  subtotal?: number | null;
+  // LegalMonetaryTotal/TaxExclusiveAmount: taxable base
+  taxExclusiveAmount?: number | null;
+  // invoice-level TaxTotal whose TaxScheme/ID is 01 (IVA); 0 when absent
+  taxIva?: number;
+  // first PaymentMeans/PaymentMeansCode (DIAN table 13.3.4.2), e.g. 10 = cash
+  paymentMeansCode?: string | null;
 }
+
+// DIAN tax scheme id for IVA
+const IVA_TAX_SCHEME = '01';
 
 // Holgura para absorber redondeos al repartir impuestos por línea. Más allá
 // de esto hay descuentos o cargos globales que las líneas no explican.
@@ -118,7 +130,34 @@ export function parseDianInvoice(xml: string): ParsedInvoice | null {
     issuerNit,
     total,
     items: reconcile(lines, total),
+    subtotal: amount(
+      path(invoice, ['LegalMonetaryTotal', 'LineExtensionAmount']),
+    ),
+    taxExclusiveAmount: amount(
+      path(invoice, ['LegalMonetaryTotal', 'TaxExclusiveAmount']),
+    ),
+    taxIva: invoiceIva(invoice),
+    paymentMeansCode: text(path(invoice, ['PaymentMeans', 'PaymentMeansCode'])),
   };
+}
+
+// Sums the invoice-level TaxTotal blocks whose subtotals belong to the IVA
+// scheme. Line-level TaxTotal blocks are not read here: the invoice-level one
+// is the legal summary.
+function invoiceIva(invoice: XmlNode): number {
+  const total = toArray(invoice.TaxTotal)
+    .filter((taxTotal) =>
+      toArray(path(taxTotal, ['TaxSubtotal'])).some(
+        (sub) =>
+          text(path(sub, ['TaxCategory', 'TaxScheme', 'ID'])) ===
+          IVA_TAX_SCHEME,
+      ),
+    )
+    .reduce<number>(
+      (sum, taxTotal) => sum + (amount(path(taxTotal, ['TaxAmount'])) ?? 0),
+      0,
+    );
+  return roundAmount(total);
 }
 
 // Una línea UBL trae LineExtensionAmount = precio * cantidad - descuentos +

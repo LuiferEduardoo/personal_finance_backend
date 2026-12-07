@@ -3,8 +3,9 @@ import { createExtractorFromData } from 'node-unrar-js';
 
 // Saca los XML de los adjuntos de un correo. Las facturas electrónicas llegan
 // como .xml suelto, como .zip (lo que pide la DIAN) o como .rar (lo que usan
-// algunos comercios), normalmente con el PDF al lado. El PDF se ignora: el XML
-// es el documento legal y es el que se interpreta.
+// algunos comercios), normalmente con el PDF al lado. El XML es el
+// documento legal y es el que se interpreta; the PDF is only returned by
+// `extractInvoiceDocuments`, for the fiscal archive.
 
 export interface MailAttachment {
   filename: string;
@@ -22,7 +23,27 @@ const MAX_DEPTH = 2;
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
 const RAR_MAGIC = [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07];
 
-type Kind = 'xml' | 'zip' | 'rar' | 'other';
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46]; // %PDF
+
+type Kind = 'xml' | 'pdf' | 'zip' | 'rar' | 'other';
+
+// An XML document with its raw bytes (kept for fiscal archiving) and its
+// decoded text (what the parser reads).
+export interface ExtractedXml {
+  filename: string;
+  data: Buffer;
+  content: string;
+}
+
+export interface ExtractedPdf {
+  filename: string;
+  data: Buffer;
+}
+
+export interface ExtractedInvoiceDocuments {
+  xmls: ExtractedXml[];
+  pdfs: ExtractedPdf[];
+}
 
 /**
  * Devuelve el texto de cada XML encontrado, en el orden en que aparece. Un
@@ -31,7 +52,19 @@ type Kind = 'xml' | 'zip' | 'rar' | 'other';
 export async function extractXmlDocuments(
   attachments: MailAttachment[],
 ): Promise<string[]> {
-  const found: string[] = [];
+  const { xmls } = await extractInvoiceDocuments(attachments);
+  return xmls.map((xml) => xml.content);
+}
+
+/**
+ * Same walk as `extractXmlDocuments`, but also returns the PDFs (loose or
+ * inside a zip/rar) so the fiscal archive can keep the graphic representation
+ * next to the legal XML.
+ */
+export async function extractInvoiceDocuments(
+  attachments: MailAttachment[],
+): Promise<ExtractedInvoiceDocuments> {
+  const found: ExtractedInvoiceDocuments = { xmls: [], pdfs: [] };
   for (const attachment of attachments) {
     await collect(attachment.filename, attachment.data, 0, found);
   }
@@ -42,14 +75,22 @@ async function collect(
   filename: string,
   data: Uint8Array,
   depth: number,
-  found: string[],
+  found: ExtractedInvoiceDocuments,
 ): Promise<void> {
   if (data.byteLength > MAX_ATTACHMENT_BYTES) {
     return;
   }
   const kind = detect(filename, data);
   if (kind === 'xml') {
-    found.push(decodeXml(data));
+    found.xmls.push({
+      filename: baseName(filename),
+      data: Buffer.from(data),
+      content: decodeXml(data),
+    });
+    return;
+  }
+  if (kind === 'pdf') {
+    found.pdfs.push({ filename: baseName(filename), data: Buffer.from(data) });
     return;
   }
   if (depth >= MAX_DEPTH || kind === 'other') {
@@ -63,6 +104,11 @@ async function collect(
   }
 }
 
+// entries inside an archive may carry folders ("factura/fv.xml")
+function baseName(filename: string): string {
+  return filename.split(/[\\/]/).pop() || filename;
+}
+
 // Se decide por la firma del archivo antes que por el nombre: hay remitentes
 // que mandan un .zip llamado .rar y viceversa.
 function detect(filename: string, data: Uint8Array): Kind {
@@ -72,6 +118,9 @@ function detect(filename: string, data: Uint8Array): Kind {
   if (startsWith(data, RAR_MAGIC)) {
     return 'rar';
   }
+  if (startsWith(data, PDF_MAGIC)) {
+    return 'pdf';
+  }
   const lower = filename.toLowerCase();
   if (lower.endsWith('.xml')) {
     return 'xml';
@@ -79,9 +128,10 @@ function detect(filename: string, data: Uint8Array): Kind {
   return 'other';
 }
 
-// solo lo que puede contener la factura; el PDF ni se descomprime
+// solo lo que puede contener la factura; the PDF is decompressed too so the
+// fiscal archive can keep it
 function wanted(name: string): boolean {
-  return /\.(xml|zip|rar)$/i.test(name);
+  return /\.(xml|zip|rar|pdf)$/i.test(name);
 }
 
 interface Entry {

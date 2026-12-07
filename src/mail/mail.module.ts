@@ -10,6 +10,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentMethodsModule } from '../payment-methods/payment-methods.module';
 import { TransactionsModule } from '../transactions/transactions.module';
 import { SecretBox } from '../common/crypto/secret-box';
+import { ElectronicInvoiceStoreModule } from '../tax/electronic-invoices/electronic-invoice-store.module';
 import { MailConnection } from './entities/mail-connection.entity';
 import { MailInvoice } from './entities/mail-invoice.entity';
 import { MailMessage } from './entities/mail-message.entity';
@@ -40,6 +41,7 @@ import { XtbOrderConfirmationsService } from './xtb-order-confirmations.service'
     ArticlesModule,
     CategoriesModule,
     CategorizationModule,
+    ElectronicInvoiceStoreModule,
     InvestmentsModule,
     MarketDataModule,
     NotificationsModule,
@@ -69,5 +71,7 @@ import { XtbOrderConfirmationsService } from './xtb-order-confirmations.service'
     MailCron,
   ],
   controllers: [GmailController],
+  // the fiscal scan of the tax module reuses the Gmail client and connections
+  exports: [GmailClientService, MailConnectionsService],
 })
 export class MailModule {}

@@ -11,6 +11,7 @@ import {
 } from '../categorization/category-classifier.service';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ElectronicInvoiceStoreService } from '../tax/electronic-invoices/electronic-invoice-store.service';
 import { ExpensesService } from '../transactions/expenses.service';
 import { MailConnection } from './entities/mail-connection.entity';
 import { MailInvoice } from './entities/mail-invoice.entity';
@@ -63,6 +64,7 @@ function setup(options: {
   classify?: jest.Mock;
   articleCategories?: (string | null)[];
   notify?: jest.Mock;
+  recordFiscal?: jest.Mock;
 }) {
   const messages = insertBuilder([
     options.messageClaimed === false ? [] : [{ id: 'msg-row-1' }],
@@ -134,6 +136,11 @@ function setup(options: {
   const notifications = {
     notify: options.notify ?? jest.fn().mockResolvedValue(true),
   };
+  const electronicInvoices = {
+    record:
+      options.recordFiscal ??
+      jest.fn().mockResolvedValue({ outcome: 'created', invoiceId: 'ei-1' }),
+  };
 
   const service = new MailIngestionService(
     messagesRepository as unknown as Repository<MailMessage>,
@@ -147,8 +154,10 @@ function setup(options: {
     queue,
     xtbOrders as unknown as XtbOrderConfirmationsService,
     notifications as unknown as NotificationsService,
+    electronicInvoices as unknown as ElectronicInvoiceStoreService,
   );
   return {
+    electronicInvoices,
     classifier,
     queue,
     service,
@@ -627,5 +636,67 @@ describe('MailIngestionService: el tipo de remitente decide el camino', () => {
     expect(lastStatus(ctx.messagesRepository)).not.toHaveProperty(
       'operationsRecorded',
     );
+  });
+});
+
+describe('MailIngestionService: fiscal mirror of configured senders', () => {
+  it('records the electronic invoice linked to the new expense', async () => {
+    const ctx = setup({});
+
+    const status = await ctx.service.ingest(
+      connection,
+      api,
+      'gmail-1',
+      senders,
+    );
+    await ctx.queue.idle();
+
+    expect(status).toBe(MailMessageStatus.REGISTERED);
+    expect(ctx.electronicInvoices.record).toHaveBeenCalledTimes(1);
+    expect(ctx.electronicInvoices.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        expenseId: 'expense-1',
+        sourceEmailId: 'gmail-1',
+        invoice: expect.objectContaining({
+          cufe: expect.stringContaining('68028e3a') as string,
+          paymentMeansCode: '49',
+        }) as ParsedInvoice,
+        xml: expect.objectContaining({ filename: 'factura.xml' }) as object,
+      }),
+    );
+  });
+
+  it('a failing fiscal record never makes the expense flow fail', async () => {
+    const recordFiscal = jest.fn().mockRejectedValue(new Error('db down'));
+    const ctx = setup({ recordFiscal });
+
+    const status = await ctx.service.ingest(
+      connection,
+      api,
+      'gmail-1',
+      senders,
+    );
+    await ctx.queue.idle();
+
+    expect(status).toBe(MailMessageStatus.REGISTERED);
+    expect(lastStatus(ctx.messagesRepository).status).toBe(
+      MailMessageStatus.REGISTERED,
+    );
+    expect(ctx.notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('a duplicate invoice does not touch the fiscal mirror', async () => {
+    const ctx = setup({ invoiceReserved: false });
+
+    const status = await ctx.service.ingest(
+      connection,
+      api,
+      'gmail-1',
+      senders,
+    );
+
+    expect(status).toBe(MailMessageStatus.DUPLICATE);
+    expect(ctx.electronicInvoices.record).not.toHaveBeenCalled();
   });
 });
