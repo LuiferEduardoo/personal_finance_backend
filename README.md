@@ -10,12 +10,19 @@ Este repositorio es solo el backend; no contiene frontend.
 | ✅ | Autenticación con JWT (access + refresh token) |
 | ✅ | Control de gastos e ingresos categorizados |
 | ✅ | Categorías jerárquicas (categoría → subcategoría) con catálogo del sistema |
-| ✅ | Inflación personal mensual y anual sobre los gastos |
+| ✅ | Inflación personal mensual y anual sobre los gastos e inflación real por artículo (índice de Laspeyres) |
 | ✅ | Inventario de productos: compras, ciclos de consumo y lista de compras automática |
+| ✅ | Cuentas con saldo, transferencias y cupo de tarjetas de crédito |
+| ✅ | Compras a cuotas y gastos recurrentes |
+| ✅ | Análisis de facturas por imagen o texto |
+| ✅ | Integración con Gmail: facturas electrónicas DIAN y confirmaciones de órdenes de XTB |
+| ✅ | Clasificación automática de categorías en segundo plano |
+| ✅ | Registro de inversiones multi-bróker (FIFO, importación de extractos, conectores de bróker) |
+| ✅ | Presupuestos mensuales por categoría con avisos por correo |
+| ✅ | Créditos con tabla de amortización, pagos y abonos a capital |
+| ✅ | Notificaciones dentro de la app |
+| ✅ | Preparación de la declaración de renta: facturas electrónicas, extractos bancarios, topes DIAN, patrimonio y exportación |
 | ⏳ | OAuth con Google |
-| ⏳ | Análisis de facturas por imagen |
-| ⏳ | Integración con correo electrónico para detectar facturas |
-| ⏳ | Registro de inversiones |
 
 La documentación completa de queries y mutations está en **[docs/API.md](docs/API.md)**.
 
