@@ -20,6 +20,7 @@ import { InvestmentsModule } from './investments/investments.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { LoansModule } from './loans/loans.module';
 import { MailModule } from './mail/mail.module';
+import { McpModule } from './mcp/mcp.module';
 import { MarketDataModule } from './market-data/market-data.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PaymentMethodsModule } from './payment-methods/payment-methods.module';
@@ -68,6 +69,7 @@ import { UsersModule } from './users/users.module';
     BudgetsModule,
     LoansModule,
     TaxModule,
+    McpModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],

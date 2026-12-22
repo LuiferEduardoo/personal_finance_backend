@@ -22,6 +22,7 @@ Este repositorio es solo el backend; no contiene frontend.
 | ✅ | Créditos con tabla de amortización, pagos y abonos a capital |
 | ✅ | Notificaciones dentro de la app |
 | ✅ | Preparación de la declaración de renta: facturas electrónicas, extractos bancarios, topes DIAN, patrimonio y exportación |
+| ✅ | Servidor MCP remoto (`/mcp`) para asistentes de IA, autenticado con API keys |
 | ⏳ | OAuth con Google |
 
 La documentación completa de queries y mutations está en **[docs/API.md](docs/API.md)**.
@@ -162,6 +163,20 @@ Se usa el esquema **access token + refresh token**:
 - **Refresh token**: token opaco, válido **6 meses**. Se guarda hasheado (SHA-256) en la base de datos y **rota** en cada uso: al refrescar, el token anterior queda revocado.
 
 Ver el flujo completo en [docs/API.md](docs/API.md#autenticación).
+
+## Servidor MCP
+
+El backend expone un servidor [MCP](https://modelcontextprotocol.io) remoto en `POST /mcp` (transporte *Streamable HTTP*, sin sesiones) para que un asistente de IA consulte y registre datos. Se autentica **solo con API keys** (`X-API-Key: pfk_...` o `Authorization: Bearer pfk_...`), las mismas de la API GraphQL.
+
+Cada herramienta ejecuta una operación GraphQL existente con la key de la petición, así que aplican los mismos scopes y validaciones. El cliente solo ve las herramientas que permiten los scopes de su key (gastos, ingresos, cuentas, categorías, artículos e inventario, presupuestos, recurrentes, inflación, inversiones, créditos, notificaciones y renta).
+
+Ejemplo con Claude Code:
+
+```bash
+claude mcp add --transport http finanzas https://<host>/mcp --header "X-API-Key: pfk_..."
+```
+
+Otros clientes que aceptan un servidor HTTP con headers usan la misma URL y el mismo header.
 
 ## Convención de commits
 

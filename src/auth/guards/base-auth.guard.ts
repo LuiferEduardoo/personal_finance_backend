@@ -20,6 +20,34 @@ export interface AuthenticatedRequest {
 const API_KEY_HEADER = 'x-api-key';
 const API_KEY_TOKEN_PREFIX = 'pfk_';
 
+type RequestHeaders = AuthenticatedRequest['headers'];
+
+function readAuthorizationHeader(
+  headers: RequestHeaders,
+): [string | undefined, string | undefined] {
+  const header = headers?.authorization;
+  const value = Array.isArray(header) ? header[0] : header;
+  const [scheme, token] = value?.split(' ') ?? [];
+  return [scheme, token];
+}
+
+/**
+ * Token de API key de la petición: `X-API-Key: pfk_...` o, para clientes que
+ * solo mandan ese header, `Authorization: Bearer pfk_...`. Devuelve
+ * undefined si no hay ninguno (p. ej. viene un JWT de usuario).
+ */
+export function readApiKeyToken(headers: RequestHeaders): string | undefined {
+  const header = headers?.[API_KEY_HEADER];
+  const fromHeader = Array.isArray(header) ? header[0] : header;
+  if (fromHeader?.startsWith(API_KEY_TOKEN_PREFIX)) {
+    return fromHeader;
+  }
+  const [scheme, token] = readAuthorizationHeader(headers);
+  return scheme === 'Bearer' && token?.startsWith(API_KEY_TOKEN_PREFIX)
+    ? token
+    : undefined;
+}
+
 /**
  * Autenticación común a GraphQL y REST. Acepta dos credenciales:
  *
@@ -46,7 +74,7 @@ export abstract class BaseAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = this.getRequest(context);
-    const apiKeyToken = this.readApiKeyToken(request);
+    const apiKeyToken = readApiKeyToken(request.headers);
 
     if (apiKeyToken) {
       if (!this.allowApiKey) {
@@ -64,21 +92,8 @@ export abstract class BaseAuthGuard implements CanActivate {
     return true;
   }
 
-  private readApiKeyToken(request: AuthenticatedRequest): string | undefined {
-    const header = request.headers?.[API_KEY_HEADER];
-    const fromHeader = Array.isArray(header) ? header[0] : header;
-    if (fromHeader?.startsWith(API_KEY_TOKEN_PREFIX)) {
-      return fromHeader;
-    }
-    // también se admite en Authorization, para clientes que solo mandan ese
-    const [scheme, token] = this.readAuthorization(request);
-    return scheme === 'Bearer' && token?.startsWith(API_KEY_TOKEN_PREFIX)
-      ? token
-      : undefined;
-  }
-
   private async verifyJwt(request: AuthenticatedRequest): Promise<Principal> {
-    const [scheme, token] = this.readAuthorization(request);
+    const [scheme, token] = readAuthorizationHeader(request.headers);
     if (scheme !== 'Bearer' || !token) {
       throw new UnauthorizedException('Falta el token de acceso');
     }
@@ -92,15 +107,6 @@ export abstract class BaseAuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Token de acceso inválido o expirado');
     }
-  }
-
-  private readAuthorization(
-    request: AuthenticatedRequest,
-  ): [string | undefined, string | undefined] {
-    const header = request.headers?.authorization;
-    const value = Array.isArray(header) ? header[0] : header;
-    const [scheme, token] = value?.split(' ') ?? [];
-    return [scheme, token];
   }
 
   /**
