@@ -19,6 +19,7 @@ jobs:
       packages: write
     outputs:
       image: ${{ steps.meta.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,6 +39,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Build y push del package
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -48,57 +50,28 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # 2) deploy: SSH al servidor, que descarga el package (docker pull) y reinicia.
-  # En el servidor solo vive el .env; la base de datos es externa.
+  # 2) deploy: Zefir pulls the image and replaces the container with a
+  # zero-downtime blue-green deploy (signed webhook, see Zefir's docs/deployments.md).
   deploy:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: SSH y desplegar
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          script: |
-            set -e
-            cd "${{ secrets.DEPLOY_PATH }}"
-
-            CONTAINER=personal_finance_app
-            IMAGE="${{ needs.build.outputs.image }}:${{ github.sha }}"
-            APP_PORT="${{ secrets.APP_PORT }}"
-            APP_PORT="${APP_PORT:-3001}"
-            GHCR_TOKEN="${{ secrets.GHCR_TOKEN }}"
-
-            # login solo si hay token (package privado). Sin token se asume público.
-            if [ -n "$GHCR_TOKEN" ]; then
-              echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-            fi
-
-            # el servidor descarga el package
-            if ! docker pull "$IMAGE"; then
-              echo "No se pudo descargar la imagen. Si el package es privado, define el secret GHCR_TOKEN (PAT con read:packages); si es público, verifica el nombre."
-              exit 1
-            fi
-
-            # reemplaza el contenedor por el de la imagen nueva
-            docker rm -f "$CONTAINER" 2>/dev/null || true
-            docker run -d \
-              --name "$CONTAINER" \
-              --restart unless-stopped \
-              --env-file .env \
-              -e PORT=3001 \
-              -p "${APP_PORT}:3001" \
-              "$IMAGE"
-
-            # verifica que quedó arriba (el arranque aplica migraciones)
-            sleep 10
-            if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER")" != "true" ]; then
-              echo "El contenedor no quedó corriendo. Logs:"
-              docker logs --tail 50 "$CONTAINER"
-              exit 1
-            fi
-            echo "Desplegado: $IMAGE"
-
-            docker image prune -f
+      - name: Deploy with Zefir
+        env:
+          ZEFIR_URL: ${{ secrets.ZEFIR_URL }}
+          ZEFIR_WEBHOOK_SECRET: ${{ secrets.ZEFIR_WEBHOOK_SECRET }}
+          # Deploy the exact digest that was just pushed.
+          IMAGE: ${{ needs.build.outputs.image }}@${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          body=$(printf '{"image":"%s"}' "$IMAGE")
+          ts=$(date +%s)
+          sig=$(printf '%s.%s' "$ts" "$body" \
+            | openssl dgst -sha256 -hmac "$ZEFIR_WEBHOOK_SECRET" \
+            | sed 's/^.*= //')
+          curl --fail-with-body -sS -X POST \
+            -H "Content-Type: application/json" \
+            -H "X-Zefir-Timestamp: $ts" \
+            -H "X-Zefir-Signature: sha256=$sig" \
+            --data "$body" \
+            "$ZEFIR_URL/api/v1/hooks/deploy/imported/personal-finance-app"
